@@ -29,18 +29,20 @@ Every answer cites the underlying press releases (agency, date, link).
 
 ```
 visitor's browser
-├── agentified dashboard (static HTML/JS: releases + filters, fed by MCP reads)
+├── agentified dashboard (static HTML/JS: releases + filters, fed by MCP reads, no consent step)
 ├── browser runtime (nsdeploy-derived, copied from the agentify-website skill)
 │     ├── outlook_assistant (front agent: routes, synthesizes, cites, CRUSE tables)
 │     ├── releases_specialist ──┐
-│     │                         ├─ MCP (read-only) → https://congiuntura.by.gg8.eu/mcp
+│     │                         ├─ MCP (read-only, consent-gated) → https://congiuntura.by.gg8.eu/mcp
 │     └── calendar_specialist ──┘        → MongoDB congiuntura (read-only user)
 └── visitor's own LLM key (BYOK) — the site never sees it, never pays for inference
 ```
 
 - **Network runs in the browser**: the agent graph is published data (`congiuntura_outlook.network.json`, Neuro SAN HOCON profile, 3 agents, plain delegation) — no server-side agent code.
 - **BYOK first**: visitors pick a provider in ⚙ AI model settings (OpenRouter connect, Otari, or any OpenAI-compatible URL). The key stays in the browser. A funded Otari default can be switched on later by editing the manifest only — see `deploy/README.md`.
-- **Read-only MCP grounding**: all data comes from a read-only MCP server on congiuntura-live (`search_releases`, `get_latest_releases`, `sentiment_summary`, `get_upcoming_releases`, `get_ff_events`, `get_pipeline_status`), backed by a read-only MongoDB user. The visitor consents before the first contact with that origin.
+- **Read-only MCP grounding**: all data comes from a read-only MCP server on congiuntura-live (`search_releases`, `get_latest_releases`, `sentiment_summary`, `get_upcoming_releases`, `get_ff_events`, `get_pipeline_status`), backed by a dedicated MongoDB user with the `read` role — a guard that only holds where MongoDB runs with authorization enabled (see `deploy/DEPLOY.md`). Two code paths talk to that server, and only one of them asks first:
+  - the **assistant** does: a consent card (Allow / Always allow / Decline) precedes its first contact with that origin, and every tool call is confirmed again unless the visitor chose "Always allow" for the current page session;
+  - the **dashboard** does not: it is the page's data source, so the page calls the MCP endpoint as soon as it loads and again whenever a filter changes, sending nothing but the filter selection.
 - **Open peers**: `peer_policy: "open"` — other agentic websites can load and run this network in *their* visitors' browsers (consent-gated, visitor-funded).
 - **Site actions**: `website_get_site_state` (read) and `website_filter_releases` (reversible write) let the agent drive the page's filters. Nothing irreversible — no confirmation dialogs needed.
 
@@ -89,7 +91,10 @@ low spending limit when testing locally.
 
 **Privacy note:** the assistant sends your chat messages and the page data it reads to the LLM
 provider you choose. The site host never sees your key. Other agent sites that call this network
-get no `website_*` tools — their assistant points visitors at this site's page.
+get no `website_*` tools — their assistant points visitors at this site's page. Independently of
+the assistant, the dashboard reads its data straight from the read-only MCP endpoint on
+`congiuntura.by.gg8.eu` — on every page load and filter change, with no consent step — sending
+nothing but the filter selection.
 
 ## Deploy
 
