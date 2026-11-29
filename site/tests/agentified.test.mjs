@@ -1,8 +1,9 @@
 // Checks that the agentified site's network, manifest and actions work together.
 // Run from the repo root:  node --test tests/agentified.test.mjs
 // These tests use the real runtime and the real page code, with a scripted model.
-// They do not call an LLM provider, and they do not touch the network (the page's
-// MCP client is never invoked: loadData() is short-circuited — see below).
+// They do not call an LLM provider, and they do not touch the network. The page's
+// MCP client only ever talks to a fake fetch: loadData() is short-circuited below,
+// and the page-load handshake test answers it the way the real server does.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
@@ -330,6 +331,63 @@ class AgentifiedSiteTest {
     assert.equal(await answer, "allow");
     assert.equal(chatInput.focused, true, "consent() did not put focus back in the chat input.");
   }
+
+  /**
+   * The dashboard's own page load. Its MCP handshake must send
+   * notifications/initialized as a notification, that is without a JSON-RPC id.
+   * With an id it is a request, and the server answers "Method not found" for it.
+   */
+  static async testPageLoadHandshakeSendsTheNotificationWithoutAnId() {
+    const sent = [];
+    const realFetch = globalThis.fetch;
+    const emptyBody = async () => { throw new SyntaxError("Unexpected end of JSON input"); };
+    // Answer like congiuntura-live's /mcp endpoint: 202 with no body for a
+    // notification, -32601 for a notifications/* method that carries an id.
+    globalThis.fetch = async (url, init) => {
+      assert.equal(String(url), "https://congiuntura.by.gg8.eu/mcp");
+      const message = JSON.parse(init.body);
+      sent.push(message);
+      if (!("id" in message)) {
+        return { headers: { get: () => null }, json: emptyBody };
+      }
+      const notARequest = message.method.startsWith("notifications/");
+      const result = message.method === "tools/call"
+        ? { content: [{ type: "text", text: '{"returned":0,"results":[],"total_matching":0,"pipelines":[{"key":"press_releases","last_run":"2026-11-25T14:41","status":"ok"}]}' }] }
+        : { protocolVersion: "2024-11-05", capabilities: {}, serverInfo: { name: "test-server", version: "0" } };
+      return {
+        headers: { get: () => null },
+        json: async () => notARequest
+          ? { jsonrpc: "2.0", id: message.id, error: { code: -32601, message: `Method not found: ${message.method}` } }
+          : { jsonrpc: "2.0", id: message.id, result: result },
+      };
+    };
+    // The page wiring is registered only where a window exists, and only for a
+    // fresh copy of the module, so the Dashboard the other tests share is untouched.
+    const handlers = document.body.handlers;
+    const registered = (handlers.DOMContentLoaded || []).length;
+    let loaded = null;
+    try {
+      globalThis.window = globalThis;
+      const page = await import("../script.js?as-page-load");
+      delete globalThis.window;
+      // What the browser fires on page load. Nothing else in this file runs it.
+      const pageLoad = (handlers.DOMContentLoaded || [])[registered];
+      assert.ok(pageLoad, "script.js did not register its page-load handler.");
+      await pageLoad();
+      loaded = page.App.page.state;
+    } finally {
+      delete globalThis.window;
+      globalThis.fetch = realFetch;
+      (handlers.DOMContentLoaded || []).splice(registered);
+    }
+    assert.equal(sent.length, 4, `the page stopped after: ${sent.map((message) => message.method).join(", ")}; error: ${loaded.lastError}`);
+    assert.ok(!("id" in sent[1]),
+      "notifications/initialized was sent with a JSON-RPC id, so the server treats it as a request and answers 'Method not found'.");
+    assert.deepEqual(sent.map((message) => message.method),
+      ["initialize", "notifications/initialized", "tools/call", "tools/call"]);
+    assert.equal(loaded.lastError, null, `the page could not load its data: ${loaded.lastError}`);
+    assert.equal(loaded.freshness.length, 1, "the pipeline status never reached the page.");
+  }
 }
 
 test("network is valid, keeps its grounding rules, declares the MCP origin and stays BYOK-first", AgentifiedSiteTest.testNetworkIsValid);
@@ -338,3 +396,4 @@ test("front agent reads page state through a website tool within the call budget
 test("the filter write tool changes the state and refuses an unknown value", AgentifiedSiteTest.testWriteActionChangesState);
 test("the page has no template text left", AgentifiedSiteTest.testAssistantSectionIsFilledIn);
 test("the consent card gets focus, and focus then returns to the chat", AgentifiedSiteTest.testConsentFocusesTheCardThenTheChat);
+test("the dashboard's page load sends notifications/initialized as a notification and then loads data", AgentifiedSiteTest.testPageLoadHandshakeSendsTheNotificationWithoutAnId);
