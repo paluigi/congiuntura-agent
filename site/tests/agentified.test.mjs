@@ -388,6 +388,48 @@ class AgentifiedSiteTest {
     assert.equal(loaded.lastError, null, `the page could not load its data: ${loaded.lastError}`);
     assert.equal(loaded.freshness.length, 1, "the pipeline status never reached the page.");
   }
+
+  /**
+   * Browsers refuse to run a module script that is not served as JavaScript, and
+   * nginx's MIME map knows .js but not .mjs. So every extension the page imports,
+   * directly or through its imports, has to be served as JavaScript by the nginx
+   * config that ships in the image.
+   */
+  static async testNginxServesEveryImportedModuleAsJavaScript() {
+    const siteUrl = (relative) => `https://site.test/${relative}`;
+    const conf = await readFile(new URL("../../deploy/nginx-default.conf", import.meta.url), "utf8");
+    const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    const entries = [...page.matchAll(/<script\b[^>]*\btype="module"[^>]*\bsrc="([^"]+)"/g)].map((match) => match[1]);
+    assert.deepEqual(entries.sort(), ["script.js", "site.js"], "index.html no longer loads the dashboard and the assistant as modules.");
+
+    // Every module the page reaches, following static and literal dynamic imports.
+    const imported = new Set();
+    const walk = async (relative) => {
+      if (imported.has(relative)) return;
+      imported.add(relative);
+      const text = await readFile(new URL("../" + relative, import.meta.url), "utf8");
+      const specs = [
+        ...[...text.matchAll(/^\s*(?:import|export)\s+(?:[\w*{}\s,]+?\s+from\s+)?["'](\.[^"']+)["']/gm)].map((match) => match[1]),
+        ...[...text.matchAll(/\bimport\(\s*["'](\.[^"']+)["']\s*\)/g)].map((match) => match[1]),
+      ];
+      for (const spec of specs) {
+        await walk(new URL(spec, siteUrl(relative)).pathname.slice(1));
+      }
+    };
+    for (const entry of entries) await walk(entry);
+    assert.ok(imported.has("runtime/kernel.js") && imported.has("runtime/generated/graph.gen.mjs"),
+      `the import walk stopped early: it reached ${imported.size} files.`);
+
+    const javascript = new Set(["application/javascript", "text/javascript", "application/ecmascript", "text/ecmascript"]);
+    const mapped = [...conf.matchAll(/location\s+~\s+(\S+)\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g)]
+      .map((match) => ({ pattern: new RegExp(match[1]), type: /default_type\s+([^;]+);/.exec(match[2])?.[1] }));
+    for (const extension of new Set([...imported].map((file) => file.split(".").pop()))) {
+      if (extension === "js") continue; // In nginx's own MIME map: application/javascript js;
+      const servedAs = mapped.filter((rule) => rule.pattern.test(`/runtime/generated/file.${extension}`)).map((rule) => rule.type);
+      assert.ok(servedAs.some((type) => javascript.has(type)),
+        `".${extension}" files are imported as modules, but deploy/nginx-default.conf does not serve them as JavaScript, so browsers refuse to run them.`);
+    }
+  }
 }
 
 test("network is valid, keeps its grounding rules, declares the MCP origin and stays BYOK-first", AgentifiedSiteTest.testNetworkIsValid);
@@ -397,3 +439,4 @@ test("the filter write tool changes the state and refuses an unknown value", Age
 test("the page has no template text left", AgentifiedSiteTest.testAssistantSectionIsFilledIn);
 test("the consent card gets focus, and focus then returns to the chat", AgentifiedSiteTest.testConsentFocusesTheCardThenTheChat);
 test("the dashboard's page load sends notifications/initialized as a notification and then loads data", AgentifiedSiteTest.testPageLoadHandshakeSendsTheNotificationWithoutAnId);
+test("nginx serves every module the page imports as JavaScript", AgentifiedSiteTest.testNginxServesEveryImportedModuleAsJavaScript);
