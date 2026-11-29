@@ -28,8 +28,11 @@ let rpcId = 0;
 class Mcp {
   static sessionId = null;
 
-  static async rpc(method, params) {
-    const body = { jsonrpc: "2.0", id: ++rpcId, method, params: params || {} };
+  static async rpc(method, params, { notification = false } = {}) {
+    const body = { jsonrpc: "2.0", method, params: params || {} };
+    // A JSON-RPC notification has no id. With one it is a request, and the
+    // server answers "Method not found" for a notifications/* method.
+    if (!notification) body.id = ++rpcId;
     const headers = {
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
@@ -38,6 +41,8 @@ class Mcp {
     const resp = await fetch(MCP_URL, { method: "POST", headers, body: JSON.stringify(body) });
     const sid = resp.headers.get("Mcp-Session-Id");
     if (sid) Mcp.sessionId = sid;
+    // A notification is acknowledged with 202 and carries no JSON-RPC response.
+    if (notification) return null;
     const json = await resp.json();
     if (json.error) throw new Error(`MCP error ${json.error.code}: ${json.error.message}`);
     return json.result;
@@ -49,7 +54,7 @@ class Mcp {
       capabilities: {},
       clientInfo: { name: "congiuntura-agent-dashboard", version: "1.0.0" },
     });
-    await Mcp.rpc("notifications/initialized", {});
+    await Mcp.rpc("notifications/initialized", {}, { notification: true });
   }
 
   static async callTool(name, args) {
