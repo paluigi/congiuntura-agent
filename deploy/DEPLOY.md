@@ -8,7 +8,7 @@ Manager** (NPM) as the front door). One Compose stack runs everything, from the
 |---|---|---|
 | `mongo` | `mongo:7` | MongoDB — the data behind the site and the MCP tools |
 | `congiuntura-app` | `paluigi/congiuntura-live:0.8.0` | The live site + the read-only MCP endpoint `/mcp` the agent calls |
-| `congiuntura-agent` | `paluigi/congiuntura-agent:0.1.1` | This repo's `site/` bundle behind nginx, which sets the special headers |
+| `congiuntura-agent` | `paluigi/congiuntura-agent:0.1.2` | This repo's `site/` bundle behind nginx, which sets the special headers |
 
 Both images are prebuilt for `linux/amd64` and `linux/arm64`: nothing is
 compiled on the host and no files are copied to it. The bundle's own nginx
@@ -218,6 +218,11 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://congiuntura.by.gg8.eu/m
 curl -s -o /dev/null -w '%{http_code}\n' https://congiuntura-agent.by.gg8.eu/          # 200
 # the served dashboard sends that notification without an id (0.1.1 or later)
 curl -s https://congiuntura-agent.by.gg8.eu/script.js | grep -c 'notification: true'   # 1
+# the runtime's generated ES modules are served as JavaScript (0.1.2 or later;
+# as application/octet-stream the assistant cannot load)
+curl -s -o /dev/null -w '%{content_type}\n' \
+  https://congiuntura-agent.by.gg8.eu/runtime/generated/graph.gen.mjs
+#   → application/javascript
 
 # 5. public artifacts CORS (exactly ONE Access-Control-Allow-Origin line each)
 curl -s -I https://congiuntura-agent.by.gg8.eu/agent-manifest.json \
@@ -241,7 +246,10 @@ Browser check (manual, 5 min):
 
 1. Open `https://congiuntura-agent.by.gg8.eu/` — dashboard renders releases,
    freshness badge shows a recent UTC timestamp, and no "Could not load data"
-   message appears.
+   message appears. The assistant section shows ⚙ AI model settings (API key
+   field, "Save and start", both "Connect with…" buttons) and a status line of
+   "Assistant needs your AI provider key…" or "Assistant connected to this
+   page." — never "The assistant could not load."
 2. Pick Country=Italy — the list narrows; Clear resets.
 3. ⚙ AI model settings → connect OpenRouter/Otari or paste a key → Save and start.
 4. Ask "What is the latest signal on inflation?" — the assistant's first MCP
