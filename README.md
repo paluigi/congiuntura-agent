@@ -98,7 +98,7 @@ nothing but the filter selection.
 
 ## Deploy
 
-The bundle ships as a prebuilt multi-arch image, `paluigi/congiuntura-agent:0.1.0`
+The bundle ships as a prebuilt multi-arch image, `paluigi/congiuntura-agent:0.1.1`
 (`linux/amd64` + `linux/arm64`): nginx serving `site/` with the headers from
 `deploy/nginx-default.conf`. It runs as a third container in the congiuntura-live
 Compose stack (profile `agent`), behind the same Nginx Proxy Manager as the live
@@ -106,7 +106,7 @@ site — nothing is built on or copied to the host.
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 \
-  -t paluigi/congiuntura-agent:0.1.0 -t paluigi/congiuntura-agent:latest --push .
+  -t paluigi/congiuntura-agent:0.1.1 -t paluigi/congiuntura-agent:latest --push .
 ```
 
 Full runbook (Compose profile, read-only Mongo user, NPM proxy host, DNS, checks,

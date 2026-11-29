@@ -8,7 +8,7 @@ Manager** (NPM) as the front door). One Compose stack runs everything, from the
 |---|---|---|
 | `mongo` | `mongo:7` | MongoDB — the data behind the site and the MCP tools |
 | `congiuntura-app` | `paluigi/congiuntura-live:0.8.0` | The live site + the read-only MCP endpoint `/mcp` the agent calls |
-| `congiuntura-agent` | `paluigi/congiuntura-agent:0.1.0` | This repo's `site/` bundle behind nginx, which sets the special headers |
+| `congiuntura-agent` | `paluigi/congiuntura-agent:0.1.1` | This repo's `site/` bundle behind nginx, which sets the special headers |
 
 Both images are prebuilt for `linux/amd64` and `linux/arm64`: nothing is
 compiled on the host and no files are copied to it. The bundle's own nginx
@@ -208,9 +208,16 @@ curl -s -X POST https://congiuntura.by.gg8.eu/mcp -H 'Content-Type: application/
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -o '"name":"[a-z_]*"'
 #   → search_releases, get_latest_releases, sentiment_summary,
 #     get_upcoming_releases, get_ff_events, get_pipeline_status
+# the dashboard's handshake ends with a notification: no id, answered 202
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://congiuntura.by.gg8.eu/mcp \
+  -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","method":"notifications/initialized","params":{}}'
+#   → 202
 
 # 4. page loads
 curl -s -o /dev/null -w '%{http_code}\n' https://congiuntura-agent.by.gg8.eu/          # 200
+# the served dashboard sends that notification without an id (0.1.1 or later)
+curl -s https://congiuntura-agent.by.gg8.eu/script.js | grep -c 'notification: true'   # 1
 
 # 5. public artifacts CORS (exactly ONE Access-Control-Allow-Origin line each)
 curl -s -I https://congiuntura-agent.by.gg8.eu/agent-manifest.json \
@@ -233,7 +240,8 @@ curl -s -I https://congiuntura-agent.by.gg8.eu/bridge/action-bridge.html | head 
 Browser check (manual, 5 min):
 
 1. Open `https://congiuntura-agent.by.gg8.eu/` — dashboard renders releases,
-   freshness badge shows a recent UTC timestamp.
+   freshness badge shows a recent UTC timestamp, and no "Could not load data"
+   message appears.
 2. Pick Country=Italy — the list narrows; Clear resets.
 3. ⚙ AI model settings → connect OpenRouter/Otari or paste a key → Save and start.
 4. Ask "What is the latest signal on inflation?" — the assistant's first MCP
