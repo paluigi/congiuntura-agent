@@ -29,18 +29,20 @@ Every answer cites the underlying press releases (agency, date, link).
 
 ```
 visitor's browser
-├── agentified dashboard (static HTML/JS: releases + filters, fed by MCP reads)
+├── agentified dashboard (static HTML/JS: releases + filters, fed by MCP reads, no consent step)
 ├── browser runtime (nsdeploy-derived, copied from the agentify-website skill)
 │     ├── outlook_assistant (front agent: routes, synthesizes, cites, CRUSE tables)
 │     ├── releases_specialist ──┐
-│     │                         ├─ MCP (read-only) → https://congiuntura.by.gg8.eu/mcp
+│     │                         ├─ MCP (read-only, consent-gated) → https://congiuntura.by.gg8.eu/mcp
 │     └── calendar_specialist ──┘        → MongoDB congiuntura (read-only user)
 └── visitor's own LLM key (BYOK) — the site never sees it, never pays for inference
 ```
 
 - **Network runs in the browser**: the agent graph is published data (`congiuntura_outlook.network.json`, Neuro SAN HOCON profile, 3 agents, plain delegation) — no server-side agent code.
 - **BYOK first**: visitors pick a provider in ⚙ AI model settings (OpenRouter connect, Otari, or any OpenAI-compatible URL). The key stays in the browser. A funded Otari default can be switched on later by editing the manifest only — see `deploy/README.md`.
-- **Read-only MCP grounding**: all data comes from a read-only MCP server on congiuntura-live (`search_releases`, `get_latest_releases`, `sentiment_summary`, `get_upcoming_releases`, `get_ff_events`, `get_pipeline_status`), backed by a read-only MongoDB user. The visitor consents before the first contact with that origin.
+- **Read-only MCP grounding**: all data comes from a read-only MCP server on congiuntura-live (`search_releases`, `get_latest_releases`, `sentiment_summary`, `get_upcoming_releases`, `get_ff_events`, `get_pipeline_status`), backed by a dedicated MongoDB user with the `read` role — a guard that only holds where MongoDB runs with authorization enabled (see `deploy/DEPLOY.md`). Two code paths talk to that server, and only one of them asks first:
+  - the **assistant** does: a consent card (Allow / Always allow / Decline) precedes its first contact with that origin, and every tool call is confirmed again unless the visitor chose "Always allow" for the current page session;
+  - the **dashboard** does not: it is the page's data source, so the page calls the MCP endpoint as soon as it loads and again whenever a filter changes, sending nothing but the filter selection.
 - **Open peers**: `peer_policy: "open"` — other agentic websites can load and run this network in *their* visitors' browsers (consent-gated, visitor-funded).
 - **Site actions**: `website_get_site_state` (read) and `website_filter_releases` (reversible write) let the agent drive the page's filters. Nothing irreversible — no confirmation dialogs needed.
 
@@ -59,7 +61,8 @@ visitor's browser
 | `site/bridge/` | Action bridge other agent sites load (generated; shares no actions) |
 | `site/runtime/` | Browser runtime, copied unchanged from the skill |
 | `site/tests/` | Node tests: real runtime + real page code with a scripted model |
-| `deploy/` | runbook (`DEPLOY.md`, Nginx Proxy Manager setup), nginx config, compose snippet, "Otari later" switch |
+| `Dockerfile` | Static bundle → `paluigi/congiuntura-agent` image (nginx, multi-arch) |
+| `deploy/` | runbook (`DEPLOY.md`: one Compose stack + Nginx Proxy Manager), nginx config, image build notes, "Otari later" switch |
 
 ## Build & test
 
@@ -88,13 +91,32 @@ low spending limit when testing locally.
 
 **Privacy note:** the assistant sends your chat messages and the page data it reads to the LLM
 provider you choose. The site host never sees your key. Other agent sites that call this network
-get no `website_*` tools — their assistant points visitors at this site's page.
+get no `website_*` tools — their assistant points visitors at this site's page. Independently of
+the assistant, the dashboard reads its data straight from the read-only MCP endpoint on
+`congiuntura.by.gg8.eu` — on every page load and filter change, with no consent step — sending
+nothing but the filter selection.
+
+## Deploy
+
+The bundle ships as a prebuilt multi-arch image, `paluigi/congiuntura-agent:0.1.0`
+(`linux/amd64` + `linux/arm64`): nginx serving `site/` with the headers from
+`deploy/nginx-default.conf`. It runs as a third container in the congiuntura-live
+Compose stack (profile `agent`), behind the same Nginx Proxy Manager as the live
+site — nothing is built on or copied to the host.
+
+```bash
+docker buildx build --platform linux/amd64,linux/arm64 \
+  -t paluigi/congiuntura-agent:0.1.0 -t paluigi/congiuntura-agent:latest --push .
+```
+
+Full runbook (Compose profile, read-only Mongo user, NPM proxy host, DNS, checks,
+rollback): [`deploy/DEPLOY.md`](deploy/DEPLOY.md).
 
 ## Status
 
-- [x] Phase 1 — read-only MCP server in congiuntura-live (PR: paluigi/congiuntura-live#2)
+- [x] Phase 1 — read-only MCP server in congiuntura-live (PR: paluigi/congiuntura-live#2, merged)
 - [x] Phase 2 — agentified static bundle (this repo)
-- [ ] Phase 3 — deploy at congiuntura-agent.by.gg8.eu (**runbook ready**: `deploy/DEPLOY.md` — needs prod-host access: merge paluigi/congiuntura-live#2, deploy v0.8.0 + agent_ro user, nginx + DNS)
+- [ ] Phase 3 — deploy at congiuntura-agent.by.gg8.eu (**runbook ready**: `deploy/DEPLOY.md` — one Compose stack: land the congiuntura-live compose change, create the `agent_ro` user, NPM proxy host + DNS)
 - [ ] Phase 4 — submission (video, screenshots, devpost)
 
 ## License
