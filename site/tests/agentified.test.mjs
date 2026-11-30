@@ -9,6 +9,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { ActionRegistry } from "../runtime/actions.js";
 import { AgentNetwork, validateNetwork } from "../runtime/kernel.js";
+import { parseHocon } from "../runtime/hocon.js";
 import { buildToolTable, dispatchToolCall, runAgent } from "../runtime/runner.js";
 import { TraceBus } from "../runtime/trace.js";
 import { StubDocument } from "./stub_document.mjs";
@@ -16,7 +17,7 @@ import { StubElement } from "./stub_element.mjs";
 import { StubOption } from "./stub_option.mjs";
 import { ScriptedModel } from "./scripted_model.mjs";
 
-const NETWORK_NAME = "congiuntura_outlook";
+const NETWORK_NAME = "congiuntura_agent";
 const READ_ACTION = "get_site_state";
 const WRITE_ACTION = "filter_releases";
 // This page has no irreversible action: every operation is a read or a reversible
@@ -430,6 +431,109 @@ class AgentifiedSiteTest {
         `".${extension}" files are imported as modules, but deploy/nginx-default.conf does not serve them as JavaScript, so browsers refuse to run them.`);
     }
   }
+
+  /**
+   * The network JSON and the discovery files are generated from the HOCON source and
+   * the manifest. The generator is not part of this repo, so they are kept in step by
+   * hand; this is what catches a missed edit.
+   */
+  static async testGeneratedFilesMatchTheirSources() {
+    const site = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
+    const json = async (path) => JSON.parse(await site(path));
+    const manifest = await json("agent-manifest.json");
+    const entry = manifest.networks[0];
+
+    // The network JSON is the HOCON source, parsed.
+    assert.equal(entry.name, NETWORK_NAME);
+    assert.equal(entry.hocon, `./${NETWORK_NAME}.network.json`);
+    const network = await json(`${NETWORK_NAME}.network.json`);
+    assert.deepEqual(parseHocon(await site(`${NETWORK_NAME}.hocon`)), network);
+    assert.equal(network.tools.find((tool) => tool.instructions).name, entry.front_man);
+
+    // The discovery files are copies of the manifest's blocks.
+    assert.deepEqual(await json("agent-mcp.json"), manifest.agent_mcp);
+    assert.deepEqual(await json(".well-known/nsdeploy-agent.json"), manifest.agent_mcp);
+    assert.deepEqual(await json(".well-known/nsdeploy.json"), manifest.linking);
+    assert.ok((await json("links.json")).networks[NETWORK_NAME], "links.json does not list the network.");
+    assert.equal((await json("bridge/agent-manifest.json")).networks[0].name, NETWORK_NAME);
+    assert.equal(manifest.agent_mcp.network, NETWORK_NAME);
+    assert.equal(manifest.agent_mcp.front_man, entry.front_man);
+    for (const exported of manifest.linking.exports) {
+      assert.equal(exported.network, NETWORK_NAME);
+      assert.equal(exported.front_man, entry.front_man);
+      assert.equal(exported.url, NETWORK_NAME);
+    }
+  }
+
+  /**
+   * The product is "Congiuntura Agent", in every label and in the ids that reach a
+   * visitor or a peer site. The specialists keep their own ids: they name parts of the
+   * product, not the product.
+   */
+  static async testTheProductIsNamedCongiunturaAgent() {
+    const read = (root, path) => readFile(new URL(`${root}/${path}`, import.meta.url), "utf8");
+    const manifest = JSON.parse(await read("..", "agent-manifest.json"));
+    assert.equal(manifest.brand, "Congiuntura Agent");
+
+    const page = await read("..", "index.html");
+    for (const label of ["<title>Congiuntura Agent", "<h1>📊 Congiuntura Agent</h1>", "Ask Congiuntura Agent"]) {
+      assert.ok(page.includes(label), `index.html does not show "${label}".`);
+    }
+
+    // What a visitor reads, and what a peer site resolves, from the site and from the docs.
+    const files = [
+      "index.html", "site.js", "script.js", "site-actions.js", "settings.js", "styles.css",
+      "agent-manifest.json", `${NETWORK_NAME}.network.json`, `${NETWORK_NAME}.hocon`,
+      "links.json", "agent-mcp.json", ".well-known/nsdeploy.json", ".well-known/nsdeploy-agent.json",
+      "bridge/agent-manifest.json",
+    ].map((path) => ["..", path]).concat([
+      ["../..", "README.md"], ["../..", "deploy/DEPLOY.md"], ["../..", "deploy/README.md"],
+      ["../..", "deploy/nginx-default.conf"],
+    ]);
+    const formerNames = ["outlook_assistant", "congiuntura_outlook", "Outlook Assistant"];
+    for (const [root, path] of files) {
+      const text = await read(root, path);
+      for (const former of formerNames) {
+        assert.ok(!text.includes(former), `${path} still contains the former name "${former}".`);
+      }
+    }
+  }
+
+  /**
+   * The assistant is the first thing on the page: the chat, then the settings and
+   * the instructions. The dashboard (filters, releases) follows. The runtime still
+   * gets its slots, including the settings slot its send-time checks read.
+   */
+  static async testTheAssistantComesFirstOnThePage() {
+    const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    const at = (marker) => {
+      const index = page.indexOf(marker);
+      assert.ok(index !== -1, `index.html has no "${marker}".`);
+      return index;
+    };
+    const assistant = at('<section id="assistant"');
+    const app = at('<div id="agent-app">');
+    const settings = at('<details id="model-settings"');
+    const instructions = at('<details id="instructions"');
+    const filters = at('<section aria-label="Filters">');
+    assert.ok(assistant < app && app < settings && settings < instructions && instructions < filters,
+      "index.html must order the assistant section (chat, AI model settings, instructions) before the filters.");
+    // The chat and the panels keep Pico's light theme: they are designed for a light
+    // palette, and would be pale-on-white in a browser that prefers dark. The
+    // heading and the introductory text stay outside it and follow the page.
+    const surface = at('<div class="assistant-surface" data-theme="light">');
+    const intro = at('<p class="assistant-intro">');
+    assert.ok(assistant < intro && intro < surface && surface < app,
+      "the light-theme wrapper must enclose the chat and the panels, not the introductory text.");
+    const end = page.indexOf("</section>", assistant);
+    assert.ok(filters > end, "the filters section starts inside the assistant section.");
+    for (const slot of ['data-ns-slot="header"', 'data-ns-slot="chat"', 'data-ns-slot="agents"', 'data-ns-slot="settings"']) {
+      assert.ok(page.slice(app, settings).includes(slot), `#agent-app has lost its ${slot} slot.`);
+    }
+    for (const id of ["assistant-status", "f-topic", "f-country", "f-sentiment", "f-publisher", "f-from", "f-to", "f-clear", "stats", "releases", "freshness"]) {
+      assert.ok(page.includes(`id="${id}"`), `index.html has no #${id}.`);
+    }
+  }
 }
 
 test("network is valid, keeps its grounding rules, declares the MCP origin and stays BYOK-first", AgentifiedSiteTest.testNetworkIsValid);
@@ -440,3 +544,6 @@ test("the page has no template text left", AgentifiedSiteTest.testAssistantSecti
 test("the consent card gets focus, and focus then returns to the chat", AgentifiedSiteTest.testConsentFocusesTheCardThenTheChat);
 test("the dashboard's page load sends notifications/initialized as a notification and then loads data", AgentifiedSiteTest.testPageLoadHandshakeSendsTheNotificationWithoutAnId);
 test("nginx serves every module the page imports as JavaScript", AgentifiedSiteTest.testNginxServesEveryImportedModuleAsJavaScript);
+test("the generated network and discovery files match the HOCON source and the manifest", AgentifiedSiteTest.testGeneratedFilesMatchTheirSources);
+test("the product is named Congiuntura Agent, and no former name is left", AgentifiedSiteTest.testTheProductIsNamedCongiunturaAgent);
+test("the assistant comes first on the page, with its settings and instructions", AgentifiedSiteTest.testTheAssistantComesFirstOnThePage);

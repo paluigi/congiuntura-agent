@@ -2,13 +2,12 @@
   "protocol": "nsdeploy-link/v1",
   "exports": [
     {
-      "network": "congiuntura_outlook",
-      "front_man": "outlook_assistant",
+      "network": "congiuntura_agent",
+      "front_man": "congiuntura_agent",
       "aliases": [
-        "congiuntura_outlook",
-        "outlook_assistant"
+        "congiuntura_agent"
       ],
-      "url": "congiuntura_outlook"
+      "url": "congiuntura_agent"
     }
   ],
   "imports": [],

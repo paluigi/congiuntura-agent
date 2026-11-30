@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Congiuntura Agent — European economic outlook, agentified</title>
-  <meta name="description" content="Open Agentic Web version of Congiuntura Live: a browser-run assistant answers questions about European economic outlook press releases and upcoming statistical releases.">
+  <meta name="description" content="Congiuntura Agent, the Open Agentic Web version of Congiuntura Live: a browser-run assistant that answers questions about European economic outlook press releases and upcoming statistical releases.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="script.js"></script>
@@ -18,10 +18,138 @@
         European economic outlook from official press releases —
         Eurostat · Istat · INE · INSEE · Destatis · CSO · DG EcoFin.
         The <a href="https://congiuntura.by.gg8.eu/">human site</a> has the full feed archive;
-        this page adds a browser-run assistant.
+        this page adds Congiuntura Agent, a browser-run assistant.
         <span id="freshness" class="freshness"></span>
       </p>
     </header>
+
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask Congiuntura Agent</h2>
+      <p class="assistant-intro">
+        Ask about the latest data signals, the mood across agencies or upcoming releases —
+        or ask it to filter this page ("show me only negative Italy labour releases").
+      </p>
+      <p class="assistant-note">
+        Your messages and this page's data go to the model provider you choose in
+        <a href="#model-settings">AI model settings</a>. The site never sees your key and pays nothing.
+        New here? Open the <a href="#instructions">Instructions</a> below the chat.
+      </p>
+      <p id="assistant-status" role="status">Connecting Congiuntura Agent… If this message stays, Congiuntura Agent could not load. You can still use the page directly.</p>
+
+      <!-- The chat and the panels are designed for a light palette: they keep Pico's
+           light theme here, whatever the visitor's preference. The text above follows
+           the page's theme. -->
+      <div class="assistant-surface" data-theme="light">
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+
+      <details id="model-settings" class="assistant-panel">
+        <summary>⚙ AI model settings</summary>
+        <div class="assistant-panel-body">
+          <p class="setup-hint">AI model settings are not available because Congiuntura Agent could not load.</p>
+        </div>
+      </details>
+
+      <details id="instructions" class="assistant-panel">
+        <summary>📖 Instructions</summary>
+        <div class="assistant-panel-body instructions-body">
+          <h3>What Congiuntura Agent is</h3>
+          <p>
+            Congiuntura Agent answers questions about the European economic outlook. Its facts come
+            from press releases of Eurostat, Istat, INE, INSEE, Destatis, CSO and DG EcoFin, and from
+            the calendar of upcoming statistical releases. The assistant runs in your browser. To
+            answer, it needs an AI model provider, which you connect once: the site never sees your
+            key and pays nothing.
+          </p>
+
+          <h3>1. Connect a model provider (once)</h3>
+          <p>
+            An API key is a private code from an AI provider. It lets this page use that provider for
+            you; it is not your password. You create one on the provider's site.
+          </p>
+          <ol>
+            <li>Open <strong>⚙ AI model settings</strong>, just below the chat.</li>
+            <li>
+              Connect a provider, in either of two ways:
+              <ul>
+                <li>
+                  <strong>Connect with Otari</strong> or <strong>Connect with OpenRouter</strong>: you
+                  sign in to the provider and approve a key for this site, with nothing to copy. You
+                  choose the key's spending limit; OpenRouter's default model is free with a daily limit.
+                </li>
+                <li>
+                  <strong>Paste an API key</strong>: pick the provider, create a key on its site (the
+                  link appears under the field) and paste it into <strong>API key</strong>. Google AI
+                  Studio and Groq have free tiers; OpenAI, Anthropic and Otari may require billing.
+                </li>
+              </ul>
+            </li>
+            <li>Select <strong>Save and start</strong>. The setup is saved in this browser and is in use immediately.</li>
+          </ol>
+
+          <h3>2. Choose a model</h3>
+          <p>
+            Under <strong>Model</strong>, pick one of the models your provider offers or type a model
+            id. The change applies to your next message at once; there is nothing else to save. Leave
+            the field empty to use the provider's recommended model.
+          </p>
+
+          <h3>3. Saved setups</h3>
+          <p>
+            Every setup you save is listed under <strong>Saved setups</strong>, with its provider and
+            model. <strong>Use</strong> switches to a setup at once. <strong>Delete</strong> forgets
+            one for good; if it was in use, the assistant has no model provider until you connect
+            another. Saved setups stay in this browser, for this site only.
+          </p>
+
+          <h3>4. Ask</h3>
+          <p>Try questions such as:</p>
+          <ul>
+            <li>"What's the latest signal on euro-area inflation?"</li>
+            <li>"Any negative labour-market news from Germany this month?"</li>
+            <li>"Which statistical releases are due in the next week?"</li>
+            <li>"How is the mood across agencies this month — more positive or negative releases?"</li>
+            <li>"Show me only negative Italy retail-trade releases": the assistant changes this page's filters for you.</li>
+          </ul>
+          <p>
+            The first time the assistant needs live data, it shows a card that reads
+            "Contact Destination service on your behalf?" and names congiuntura.by.gg8.eu.
+            <strong>Allow</strong> lets it read the data for this answer, <strong>Always allow</strong>
+            keeps that permission for the rest of this page session, and <strong>Decline</strong>
+            makes it answer without live data. <strong>New chat</strong> clears the conversation.
+          </p>
+
+          <h3>What it cannot answer</h3>
+          <p>
+            The site stores press releases and a release calendar, not time series or data tables.
+            It cannot give a historical figure such as "Italy's GDP growth in 2019", and it makes no
+            forecasts. Every answer cites the press releases it relies on: publisher, date and link.
+          </p>
+
+          <h3>Privacy</h3>
+          <ul>
+            <li>Your API key is kept in this browser and is sent only to the provider you chose.</li>
+            <li>Your chat messages, and the page data the assistant reads, go to that provider.</li>
+            <li>The list of releases is loaded straight from congiuntura.by.gg8.eu when the page opens and whenever a filter changes. Only the filter selection is sent.</li>
+          </ul>
+
+          <h3>If something does not work</h3>
+          <ul>
+            <li><strong>"Congiuntura Agent needs your AI provider key"</strong>: no setup is in use. Open <strong>⚙ AI model settings</strong> and connect one.</li>
+            <li><strong>"LLM ERROR — not verified"</strong> next to the title: the provider refused the key or the model. Check the key, or pick another model.</li>
+            <li><strong>An answer without data after "Decline"</strong>: expected. Allow the contact on your next question.</li>
+            <li><strong>"Congiuntura Agent could not load"</strong>: the page still works as a dashboard. Reload it once.</li>
+          </ul>
+        </div>
+      </details>
+      </div>
+    </section>
 
     <section aria-label="Filters">
       <div class="filters">
@@ -38,27 +166,12 @@
 
     <section id="releases" aria-label="Press releases" class="releases"></section>
 
-    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
-      <h2 id="assistant-heading">Ask the outlook assistant</h2>
-      <p>Ask about the latest data signals, the mood across agencies, upcoming releases — or ask it to filter this page ("show me only negative Italy labour releases").</p>
-      <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below; the site never sees your key and pays nothing. You confirm anything that cannot be undone before it happens.</p>
-      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
-      <div id="agent-app">
-        <div data-ns-slot="header"></div>
-        <div class="assistant-panels">
-          <div data-ns-slot="chat"></div>
-          <div data-ns-slot="agents"></div>
-        </div>
-        <div data-ns-slot="settings"></div>
-      </div>
-    </section>
-
     <footer>
       <p class="muted">
-        Part of the <a href="https://github.com/paluigi-moltis/congiuntura-agent">congiuntura-agent</a>
+        Part of the <a href="https://github.com/paluigi-moltis/congiuntura-agent">Congiuntura Agent</a>
         project (Open Agentic Web Challenge). Agent network:
         <a href="/agent-manifest.json">agent-manifest.json</a> ·
-        <a href="/congiuntura_outlook.network.json">congiuntura_outlook.network.json</a>.
+        <a href="/congiuntura_agent.network.json">congiuntura_agent.network.json</a>.
         Other agentic sites may load and run this network with their visitors' consent (open peers).
       </p>
     </footer>

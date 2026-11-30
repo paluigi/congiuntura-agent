@@ -1,6 +1,6 @@
 {
   "version": 1,
   "networks": {
-    "congiuntura_outlook": {}
+    "congiuntura_agent": {}
   }
 }
