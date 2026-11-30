@@ -8,7 +8,7 @@ Manager** (NPM) as the front door). One Compose stack runs everything, from the
 |---|---|---|
 | `mongo` | `mongo:7` | MongoDB — the data behind the site and the MCP tools |
 | `congiuntura-app` | `paluigi/congiuntura-live:0.8.0` | The live site + the read-only MCP endpoint `/mcp` the agent calls |
-| `congiuntura-agent` | `paluigi/congiuntura-agent:0.1.2` | This repo's `site/` bundle behind nginx, which sets the special headers |
+| `congiuntura-agent` | `paluigi/congiuntura-agent:0.1.3` | This repo's `site/` bundle behind nginx, which sets the special headers |
 
 Both images are prebuilt for `linux/amd64` and `linux/arm64`: nothing is
 compiled on the host and no files are copied to it. The bundle's own nginx
@@ -223,13 +223,16 @@ curl -s https://congiuntura-agent.by.gg8.eu/script.js | grep -c 'notification: t
 curl -s -o /dev/null -w '%{content_type}\n' \
   https://congiuntura-agent.by.gg8.eu/runtime/generated/graph.gen.mjs
 #   → application/javascript
+# the page names the product "Congiuntura Agent" and puts the chat first (0.1.3 or later)
+curl -s https://congiuntura-agent.by.gg8.eu/ | grep -c -e 'Ask Congiuntura Agent' -e 'id="model-settings"'   # 2
 
 # 5. public artifacts CORS (exactly ONE Access-Control-Allow-Origin line each)
 curl -s -I https://congiuntura-agent.by.gg8.eu/agent-manifest.json \
   -H 'Origin: https://example.org' | grep -ci access-control-allow-origin           # 1
 curl -s -I https://congiuntura-agent.by.gg8.eu/agent-manifest.json \
   -H 'Origin: https://example.org' | grep -i access-control-allow-origin            # *
-curl -s -I https://congiuntura-agent.by.gg8.eu/congiuntura_outlook.network.json \
+# the network file is congiuntura_agent.network.json (0.1.3 or later)
+curl -s -I https://congiuntura-agent.by.gg8.eu/congiuntura_agent.network.json \
   -H 'Origin: https://example.org' | grep -i access-control-allow-origin            # *
 curl -s -I https://congiuntura-agent.by.gg8.eu/.well-known/nsdeploy.json \
   -H 'Origin: https://example.org' | grep -i access-control-allow-origin            # *
@@ -244,19 +247,26 @@ curl -s -I https://congiuntura-agent.by.gg8.eu/bridge/action-bridge.html | head 
 
 Browser check (manual, 5 min):
 
-1. Open `https://congiuntura-agent.by.gg8.eu/` — dashboard renders releases,
-   freshness badge shows a recent UTC timestamp, and no "Could not load data"
-   message appears. The assistant section shows ⚙ AI model settings (API key
-   field, "Save and start", both "Connect with…" buttons) and a status line of
-   "Assistant needs your AI provider key…" or "Assistant connected to this
-   page." — never "The assistant could not load."
+1. Open `https://congiuntura-agent.by.gg8.eu/`. The chat comes first, titled
+   "Congiuntura Agent"; below it the closed ⚙ AI model settings and 📖 Instructions
+   panels; then the filters and the releases. The status line above the chat reads
+   "Congiuntura Agent needs your AI provider key…" or "Congiuntura Agent is
+   connected." — never "Congiuntura Agent could not load." The dashboard renders
+   releases, the freshness badge shows a recent UTC timestamp, and no "Could not
+   load data" message appears.
 2. Pick Country=Italy — the list narrows; Clear resets.
-3. ⚙ AI model settings → connect OpenRouter/Otari or paste a key → Save and start.
-4. Ask "What is the latest signal on inflation?" — the assistant's first MCP
-   contact shows a consent card; allow it. The answer cites publisher/date/url.
+3. ⚙ AI model settings → connect OpenRouter/Otari, or pick a provider, paste a key
+   and select Save and start. The setup is in use at once, with no reload, and is
+   listed under "Saved setups".
+4. Ask "What is the latest signal on inflation?" — "Congiuntura Agent is working…"
+   appears; the assistant's first MCP contact shows a consent card; allow it. The
+   answer cites publisher/date/url.
 5. Ask "Show only negative Italy releases on the page" — the page's filters change.
-6. Ask "What was Italy's GDP growth in 2019?" — it declines honestly.
-7. DevTools console: no errors beyond the harmless ones documented in the skill
+6. Pick another model under "Model" — the next message uses it, with no "Save and
+   start".
+7. Delete a saved setup — it disappears and is still gone after a reload.
+8. Ask "What was Italy's GDP growth in 2019?" — it declines honestly.
+9. DevTools console: no errors beyond the harmless ones documented in the skill
    (`<router origin>/agent-manifest.json` noise when using a non-default router).
 
 ### NPM gotchas for this bundle
@@ -294,6 +304,6 @@ All of these are `.env` / checkout edits followed by `docker compose up -d`.
 - [ ] `/.well-known/nsdeploy-agent.json` reachable, CORS `*`
 - [ ] `agent-manifest.json` reachable, CORS `*`, from another origin
 - [ ] Another agentic site can load the network URL
-      `https://congiuntura-agent.by.gg8.eu/congiuntura_outlook` and run it
+      `https://congiuntura-agent.by.gg8.eu/congiuntura_agent` and run it
       (consent card, visitor's key, no `website_*` tools granted to peers)
 - [ ] MCP reachable cross-origin from the agent subdomain
