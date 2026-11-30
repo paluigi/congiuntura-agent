@@ -1,10 +1,10 @@
 {
-  "brand": "Congiuntura Outlook Assistant",
+  "brand": "Congiuntura Agent",
   "networks": [
     {
-      "name": "congiuntura_outlook",
-      "front_man": "outlook_assistant",
-      "hocon": "./congiuntura_outlook.network.json",
+      "name": "congiuntura_agent",
+      "front_man": "congiuntura_agent",
+      "hocon": "./congiuntura_agent.network.json",
       "description": "Ask questions about the European economic outlook — press releases from six statistical agencies and the calendar of upcoming releases.",
       "tags": [
         "agentified-website",
@@ -36,8 +36,8 @@
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
-    "network": "congiuntura_outlook",
-    "front_man": "outlook_assistant",
+    "network": "congiuntura_agent",
+    "front_man": "congiuntura_agent",
     "available": false,
     "reason": "This is a static bundle; a public MCP facade requires an application host. The network's data tools live at https://congiuntura.by.gg8.eu/mcp (read-only)."
   },
@@ -48,13 +48,12 @@
     "protocol": "nsdeploy-link/v1",
     "exports": [
       {
-        "network": "congiuntura_outlook",
-        "front_man": "outlook_assistant",
+        "network": "congiuntura_agent",
+        "front_man": "congiuntura_agent",
         "aliases": [
-          "congiuntura_outlook",
-          "outlook_assistant"
+          "congiuntura_agent"
         ],
-        "url": "congiuntura_outlook"
+        "url": "congiuntura_agent"
       }
     ],
     "imports": [],

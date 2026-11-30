@@ -1,5 +1,21 @@
 /* Assistant layout. Append to the site's stylesheet and set the colors to the site's palette. */
-.assistant { margin-top: 48px; }
+
+/* ── Page layout ─────────────────────────────────────────────
+   The assistant comes first; the dashboard (filters and releases) follows.
+   Settings and instructions sit below the chat and push the page down when
+   they are opened. */
+.assistant {
+  /* Text sizes for the assistant and its panels. Each grows with the page (Pico
+     enlarges the root with the viewport) and never drops below its floor. The
+     runtime fixes its own sizes in pixels; the rules below replace them. */
+  --text: max(17px, 1rem);
+  --text-control: max(16px, 1rem);
+  --text-secondary: max(15px, 0.9rem);
+  --text-aux: max(14px, 0.85rem);
+}
+section[aria-label="Filters"] { margin-top: 56px; }
+.assistant-intro, .assistant-note { font-size: var(--text-secondary); }
+#assistant-status { font-size: var(--text-secondary); font-weight: 600; }
 
 /* ── Dashboard (page) styles ───────────────────────────────── */
 header p { max-width: 72rem; }
@@ -24,12 +40,42 @@ header p { max-width: 72rem; }
 
 /* ── Assistant (runtime) styles ───────────────────────────── */
 
-/* The runtime reads these variables for its chat, settings and agent panels.
-   The chat background below also uses --ns-bg. White text sits on --ns-primary (the
-   visitor's messages, Send, and the chat form and settings buttons) and on --ns-accent
-   (Send while a turn is steered), so give both at least 4.5:1 contrast with white.
-   --ns-accent also underlines the chat header. */
-#agent-app {
+.assistant-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+/* The chat starts compact and grows with the conversation. Past the limit the
+   messages scroll inside it. (The runtime fixes the height at 100% of the slot
+   and at least 480px.) Applied to the chat itself, so a failed load, which
+   leaves the slot empty, shows no box. */
+#agent-app.ns-composed-app [data-ns-slot="chat"] > .ns-chat {
+  height: auto;
+  min-height: 360px;
+  max-height: 70vh;
+}
+/* The runtime gives the chat no background of its own. Keep --ns-msgbg different from
+   --ns-bg, or bot replies lose their bubble. */
+#agent-app .ns-chat { background: var(--ns-bg); }
+
+/* The runtime builds its own settings block in this slot. The page replaces it
+   with #model-settings (settings.js). The block stays in the page, hidden: the
+   runtime's send-time checks still read it. */
+#agent-app [data-ns-slot="settings"] { display: none; }
+
+/* The chat and the panels keep a light palette whatever the visitor's theme: the
+   runtime and these panels are designed for one. index.html pins Pico's light
+   theme on this wrapper (data-theme="light"), so their text stays dark on the
+   white surfaces in a browser that prefers dark; the page around them follows
+   the visitor's theme. */
+.assistant-surface {
+  /* The runtime reads these variables for its chat, settings and agent panels.
+     The chat background below also uses --ns-bg. White text sits on --ns-primary (the
+     visitor's messages, Send, and the chat form and settings buttons) and on --ns-accent
+     (Send while a turn is steered), so give both at least 4.5:1 contrast with white.
+     --ns-accent also underlines the chat header. */
   --ns-font: system-ui, sans-serif;
   --ns-bg: #ffffff;
   --ns-fg: #1f2328;
@@ -39,29 +85,21 @@ header p { max-width: 72rem; }
   --ns-panelbg: #ffffff;
   --ns-msgbg: #f6f8fa;
   --ns-muted: #59636e;
+  color: var(--ns-fg);
 }
-
-.assistant-panels {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 240px;
-  gap: 16px;
-  margin-top: 16px;
+.assistant-note { color: var(--pico-muted-color, #59636e); }
+.setup-active a, .setup-key-link { color: var(--ns-primary); font-weight: 600; }
+#agent-app {
+  padding: 0 12px 12px;
+  border: 1px solid var(--ns-border);
+  border-radius: 10px;
+  background: var(--ns-bg);
 }
-
-/* Set the height once the runtime has mounted the chat, so a failed load leaves no
-   empty box. */
-#agent-app.ns-composed-app [data-ns-slot="chat"] { height: 720px; }
-/* The runtime gives the chat no background of its own. Keep --ns-msgbg different from
-   --ns-bg, or bot replies lose their bubble. */
-#agent-app .ns-chat { background: var(--ns-bg); }
+#agent-app .ns-header { flex-wrap: wrap; padding-top: 10px; }
 
 /* Site-wide form rules often stretch the runtime's own controls. Undo them here. */
 #agent-app input[type="checkbox"],
 #agent-app input[type="radio"] { width: auto; }
-#agent-app .ns-header { flex-wrap: wrap; }
-/* Site label rules add margins and bold text, and the inputs inside the labels inherit
-   the weight. */
-#agent-app .ns-settings-body label { margin: 4px 0; font-weight: 400; }
 /* Chat forms label radio groups with a legend, so site legend fonts would reach them. */
 #agent-app .ns-w-label { font-family: inherit; }
 /* Site label rules add margins to chat form fields and make their options bold. */
@@ -69,8 +107,6 @@ header p { max-width: 72rem; }
 #agent-app .ns-w-radio label,
 #agent-app .ns-w-multi label,
 #agent-app .ns-w-toggle { font-weight: 400; }
-/* The runtime sizes radio and multi-choice options but not the checkbox label. */
-#agent-app .ns-w-toggle { font-size: 13px; }
 /* The runtime spaces its buttons with gap. A site's button margin pushes Send below the input. */
 #agent-app button { margin: 0; }
 /* Chat choices are buttons with a light background. A site's button color can hide their
@@ -94,6 +130,132 @@ header p { max-width: 72rem; }
    "Always allow" breaks onto two lines. Keep each label whole and wrap the row. */
 #agent-app .ns-consent-actions { flex-wrap: wrap; }
 #agent-app .ns-consent-actions button { white-space: nowrap; }
+
+/* Text sizes in the chat. The runtime fixes its own in pixels (11–14px in the
+   status lines, the consent card and the agents panel); the page's text is larger,
+   and these follow it. */
+#agent-app .ns-title { font-size: max(22px, 1.35rem); }
+#agent-app .ns-llmbadge,
+#agent-app .ns-devtoggle,
+#agent-app .ns-breadcrumb { font-size: var(--text-aux); }
+#agent-app .ns-llmbadge { padding: 4px 12px; }
+#agent-app .ns-msg { font-size: var(--text); line-height: 1.5; padding: 10px 14px; }
+#agent-app .ns-inputbar input,
+#agent-app .ns-inputbar button { font-size: var(--text-control); }
+#agent-app .ns-inputbar input { padding: 10px 12px; }
+#agent-app .ns-inputbar button { padding: 9px 16px; }
+#agent-app .ns-turn-status-text { font-size: var(--text-secondary); }
+#agent-app .ns-action-status { font-size: var(--text-aux) !important; }
+#agent-app .ns-consent-title { font-size: var(--text); }
+#agent-app .ns-consent-sub,
+#agent-app .ns-consent-req { font-size: var(--text-secondary); }
+#agent-app .ns-consent-actions button { font-size: var(--text-control); padding: 8px 16px; }
+#agent-app .ns-agents h3 { font-size: var(--text-secondary); }
+#agent-app .ns-status { font-size: var(--text-secondary); }
+#agent-app .ns-anode .ns-aname { font-size: var(--text-secondary); }
+/* The local node is named after the product ("Congiuntura Agent"): let the name
+   wrap instead of being cut to "Congiuntura A…" in the narrow panel. */
+#agent-app .ns-anode .ns-aname { white-space: normal; overflow: visible; text-overflow: clip; }
+#agent-app .ns-anode .ns-arole,
+#agent-app .ns-anode .ns-aaddr { font-size: var(--text-aux); }
+#agent-app .ns-rich table,
+#agent-app .ns-chart-data { font-size: var(--text-secondary); }
+#agent-app .ns-chart-legend { font-size: var(--text-aux); }
+/* Chat forms the assistant may show (choices, fields). */
+#agent-app .ns-w-head { font-size: var(--text); }
+#agent-app .ns-w-label,
+#agent-app .ns-w-desc,
+#agent-app .ns-w-ctitle,
+#agent-app .ns-w-field { font-size: var(--text-secondary); }
+#agent-app .ns-w-fdesc { font-size: var(--text-aux); }
+#agent-app .ns-w-row input,
+#agent-app .ns-w-row select,
+#agent-app .ns-w-row textarea,
+#agent-app .ns-w-btn,
+#agent-app .ns-w-radio,
+#agent-app .ns-w-multi,
+#agent-app .ns-w-toggle { font-size: var(--text-control); }
+
+/* ── Settings and instructions panels ────────────────────────
+   Both are <details> below the chat: closed by default, they push the page
+   down when opened. Pico's rules for details, labels, inputs and buttons are
+   narrowed to the panel here. */
+.assistant-panel {
+  margin-top: 16px;
+  padding: 0;
+  border: 1px solid var(--ns-border);
+  border-radius: 10px;
+  background: var(--ns-panelbg);
+}
+.assistant-panel > summary {
+  padding: 14px 52px 14px 18px;
+  font-size: var(--text);
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.assistant-panel[open] > summary { margin-bottom: 0; border-bottom: 1px solid var(--ns-border); }
+.assistant-panel-body { padding: 16px 18px 20px; font-size: var(--text-control); }
+.assistant-panel-body h3 { margin: 20px 0 8px; font-size: var(--text); }
+.assistant-panel-body h3:first-child { margin-top: 0; }
+.assistant-panel-body p,
+.assistant-panel-body li { font-size: var(--text-control); }
+.assistant-panel-body ul,
+.assistant-panel-body ol { margin-bottom: 8px; }
+.assistant-panel-body :last-child { margin-bottom: 0; }
+
+/* Secondary and auxiliary text keeps its tier inside the panel body, whose
+   paragraphs are control-sized. */
+.assistant-panel-body .setup-active { margin: 0 0 4px; font-size: var(--text-secondary); }
+.setup-active.off { color: var(--ns-muted); }
+.setup-active a { margin-left: 6px; }
+.setup-step { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--ns-border); }
+.setup-step h3 { margin-top: 0; }
+.setup-connect { display: flex; flex-wrap: wrap; gap: 10px; }
+.setup-connect[hidden] { display: none; }
+.assistant-panel-body .setup-or { margin: 14px 0 8px; font-size: var(--text-secondary); }
+.setup-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px 18px;
+}
+.assistant-panel label { margin: 0; font-size: var(--text-secondary); }
+.assistant-panel label > input,
+.assistant-panel label > select { margin-top: 6px; }
+.assistant-panel input,
+.assistant-panel select { margin-bottom: 0; font-size: var(--text-control); }
+.assistant-panel input { padding: 9px 12px; }
+.setup-optional { font-weight: 400; color: var(--ns-muted); }
+.assistant-panel-body .setup-key-link { display: inline-block; margin-top: 8px; font-size: var(--text-secondary); }
+.setup-key-link[hidden] { display: none; }
+.assistant-panel-body .setup-message { margin: 12px 0 0; font-size: var(--text-secondary); }
+.setup-message:empty { display: none; }
+.setup-message.warn { color: #82071d; font-weight: 600; }
+.assistant-panel button { width: auto; margin: 0; font-size: var(--text-control); }
+.assistant-panel button:disabled { opacity: 0.7; cursor: default; }
+.setup-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.setup-advanced { margin-top: 14px; padding: 0; border: 0; }
+.setup-advanced > summary { font-size: var(--text-secondary); font-weight: 400; line-height: 1.5; }
+.setup-advanced[open] > summary { margin-bottom: 10px; }
+.assistant-panel-body .setup-hint { margin: 8px 0 0; font-size: var(--text-aux); color: var(--ns-muted); }
+#setup-model { width: 100%; }
+.setup-saved { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.setup-saved > li { list-style: none; padding-left: 0; }
+.setup-saved > li::marker { content: none; }
+.setup-saved-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--ns-border);
+  border-radius: 8px;
+}
+.setup-saved-item.active { border-color: var(--ns-primary); }
+.setup-saved-text { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.setup-saved-item.active .setup-saved-text { font-weight: 600; }
+.setup-saved-item.active .setup-saved-text::before { content: "● "; color: var(--ns-primary); }
+.setup-saved-empty { padding: 10px 12px; border: 1px dashed var(--ns-border); border-radius: 8px; font-size: var(--text-secondary); }
 
 /* site.js and the runtime add their confirmation dialogs to <body>, outside #agent-app.
    Site h2 rules reach the heading, and the two buttons touch. A right margin keeps
